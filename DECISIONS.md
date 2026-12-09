@@ -12,3 +12,7 @@ Course-এর fee বদলালে শুধু courses table আপডেট 
 
 একই mobile নম্বর একাধিক student-এর হতে পারবে। একজন student একটাই program-এ ভর্তি হতে পারবে, এবং সব course সেই program-এর হতে হবে। Mobile নম্বর ৮-১৫ digit, অপশনাল + সহ, ফাঁকা ও - বাদ দেওয়া হয়। Discount দশমিকের পর সর্বোচ্চ ২ ঘর। Discount MidpointRounding.AwayFromZero দিয়ে পূর্ণ টাকায় round হয়। Due = payable − চালু payment-এর যোগফল, তাই due ধরে রাখা হয় না, প্রতিবার হিসাব হয়।
 
+
+
+Payment-এর আগে student row lock নেওয়া হয়, তারপর due যাচাই ও receipt নম্বর। Receipt নম্বর receipt\_counters-এর UPDATE ... RETURNING দিয়ে বাড়ানো হয়, যাতে rollback-এ নম্বর নষ্ট না হয়। Idempotency key lock নেওয়ার পরে যাচাই হয়, তাই একই key-এর retry একটাই payment তৈরি করে। Reversal-এ ReversedAt IS NULL শর্ত সহ update হয়, তাই একটা payment একবারই reverse হয়। Reversal-এর তারিখ ও branch মূল payment থেকে আসে। Collection report-এ reversal গোনা হয় reverse-এর দিনে।
+
