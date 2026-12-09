@@ -136,6 +136,13 @@ public class PaymentService(AppDbContext db)
         return ToResponse(result);
     }
 
+    public async Task<List<PaymentResponse>> ListForStudentAsync(long studentId, CancellationToken ct) =>
+    (await db.Payments.AsNoTracking()
+        .Where(p => p.StudentId == studentId)
+        .OrderBy(p => p.Id)
+        .ToListAsync(ct))
+    .Select(ToResponse).ToList();
+
     private static PaymentResponse ToResponse(Payment p) =>
         new(p.Id, p.StudentId, p.BranchId, p.ReceiptNo, p.Amount,
             p.ReceivedAt, p.ReceivedDate, p.ReversedAt, p.ReverseReason);

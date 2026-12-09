@@ -34,4 +34,8 @@ public class PaymentsController(PaymentService service) : ControllerBase
             return StatusCode(ex.StatusCode, new { error = ex.Message });
         }
     }
+
+    [HttpGet("/students/{studentId:long}/payments")]
+    public async Task<ActionResult<List<PaymentResponse>>> ListForStudent(long studentId, CancellationToken ct) =>
+    Ok(await service.ListForStudentAsync(studentId, ct));
 }

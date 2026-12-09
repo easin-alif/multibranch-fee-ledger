@@ -16,3 +16,7 @@ Course-এর fee বদলালে শুধু courses table আপডেট 
 
 Payment-এর আগে student row lock নেওয়া হয়, তারপর due যাচাই ও receipt নম্বর। Receipt নম্বর receipt\_counters-এর UPDATE ... RETURNING দিয়ে বাড়ানো হয়, যাতে rollback-এ নম্বর নষ্ট না হয়। Idempotency key lock নেওয়ার পরে যাচাই হয়, তাই একই key-এর retry একটাই payment তৈরি করে। Reversal-এ ReversedAt IS NULL শর্ত সহ update হয়, তাই একটা payment একবারই reverse হয়। Reversal-এর তারিখ ও branch মূল payment থেকে আসে। Collection report-এ reversal গোনা হয় reverse-এর দিনে।
 
+
+
+"দিন" বলতে Asia/Dhaka-র তারিখ। receivedDate ও reversedDate payment insert ও reverse-এর সময় একবার হিসাব হয়ে save হয়, তাই পরে server বা timezone বদলালেও পুরনো report বদলায় না। Collection report-এ reversal গোনা হয় reverse-এর দিনে, মূল payment-এর branch-এ।
+
