@@ -1,4 +1,5 @@
 using Ledger.Api.Data;
+using Ledger.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,6 +8,8 @@ builder.WebHost.UseUrls("http://localhost:8080");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")));
+
+builder.Services.AddScoped<BranchService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
