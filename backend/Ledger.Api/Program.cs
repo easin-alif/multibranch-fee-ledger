@@ -10,6 +10,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")));
 
 builder.Services.AddScoped<BranchService>();
+builder.Services.AddScoped<ProgramService>();
+builder.Services.AddScoped<CourseService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
