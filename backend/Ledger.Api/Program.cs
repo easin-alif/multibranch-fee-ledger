@@ -14,6 +14,7 @@ builder.Services.AddScoped<ProgramService>();
 builder.Services.AddScoped<CourseService>();
 builder.Services.AddScoped<StudentService>();
 builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<CollectionService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();

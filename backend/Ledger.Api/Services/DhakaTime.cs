@@ -13,4 +13,6 @@ public static class DhakaTime
 
     public static DateOnly DateOf(DateTimeOffset utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utc, Zone).DateTime);
+
+    public static DateOnly Today() => DateOf(DateTimeOffset.UtcNow);
 }
