@@ -12,6 +12,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<BranchService>();
 builder.Services.AddScoped<ProgramService>();
 builder.Services.AddScoped<CourseService>();
+builder.Services.AddScoped<StudentService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
