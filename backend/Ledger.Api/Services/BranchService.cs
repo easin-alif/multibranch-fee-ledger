@@ -13,15 +13,15 @@ public class BranchService(AppDbContext db)
         var name = (req.Name ?? "").Trim();
 
         if (code.Length != 4 || !code.All(char.IsDigit))
-            throw new ArgumentException("Branch code অবশ্যই ৪ digit হতে হবে, যেমন 0101।");
+            throw new ArgumentException("The branch code must be 4 digits long, for example, 0101.");
 
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Branch-এর নাম খালি রাখা যাবে না।");
+            throw new ArgumentException("The branch name cannot be empty.");
 
         if (await db.Branches.AnyAsync(b => b.Code == code, ct))
-            throw new InvalidOperationException("এই branch code আগে থেকেই আছে।");
+            throw new InvalidOperationException("This branch code already exists.");
 
-        // Branch ও তার counter একসাথে: হয় দুটোই হবে, নয়তো কোনোটাই না
+        // The branch and its counter go together: either both will exist, or neither will.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var branch = new Branch { Code = code, Name = name };

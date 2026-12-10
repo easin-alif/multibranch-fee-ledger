@@ -11,7 +11,7 @@ public class CollectionService(AppDbContext db)
     {
         var branchExists = await db.Branches.AnyAsync(b => b.Id == branchId, ct);
         if (!branchExists)
-            throw new BusinessException(404, "Branch পাওয়া যায়নি।");
+            throw new BusinessException(404, "Branch not found.");
 
         var collected = await db.Payments
             .Where(p => p.BranchId == branchId && p.ReceivedDate == date)

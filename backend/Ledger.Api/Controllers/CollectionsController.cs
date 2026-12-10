@@ -19,7 +19,7 @@ public class CollectionsController(CollectionService service) : ControllerBase
         }
         else if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out day))
         {
-            return BadRequest(new { error = "তারিখ YYYY-MM-DD ফরম্যাটে দিতে হবে।" });
+            return BadRequest(new { error = "The date must be provided in YYYY-MM-DD format." });
         }
 
         try

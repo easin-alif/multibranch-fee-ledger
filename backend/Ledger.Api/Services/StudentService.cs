@@ -14,34 +14,34 @@ public class StudentService(AppDbContext db)
         var mobile = (req.Mobile ?? "").Replace(" ", "").Replace("-", "");
 
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Student-এর নাম খালি রাখা যাবে না।");
+            throw new ArgumentException("The student's name cannot be left blank.");
         if (!Regex.IsMatch(mobile, @"^\+?\d{8,15}$"))
-            throw new ArgumentException("মোবাইল নম্বর সঠিক নয়।");
+            throw new ArgumentException("The mobile number is invalid.");
 
         var pct = req.DiscountPercent;
         if (pct < 0 || pct > 100)
-            throw new ArgumentException("Discount ০ থেকে ১০০-এর মধ্যে হতে হবে।");
+            throw new ArgumentException("Discount must be between 0 and 100.");
         if (decimal.Round(pct, 2) != pct)
-            throw new ArgumentException("Discount দশমিকের পর সর্বোচ্চ ২ ঘর হতে পারে।");
+            throw new ArgumentException("Discount can have at most 2 decimal places.");
 
         if (req.CourseIds is null || req.CourseIds.Count == 0)
-            throw new ArgumentException("অন্তত একটা course বাছতে হবে।");
+            throw new ArgumentException("At least one course must be provided.");
         if (req.CourseIds.Distinct().Count() != req.CourseIds.Count)
-            throw new ArgumentException("একই course দুইবার বাছা যাবে না।");
+            throw new ArgumentException("The same course cannot be selected twice.");
 
         var courses = await db.Courses
             .Where(c => req.CourseIds.Contains(c.Id))
             .ToListAsync(ct);
 
         if (courses.Count != req.CourseIds.Count)
-            throw new ArgumentException("কিছু course পাওয়া যায়নি।");
+            throw new ArgumentException("Some courses could not be found.");
         if (courses.Any(c => c.ProgramId != req.ProgramId))
-            throw new ArgumentException("সব course নির্বাচিত program-এর হতে হবে।");
+            throw new ArgumentException("All courses must belong to the selected program.");
 
         var program = await db.Programs.FindAsync([req.ProgramId], ct)
-            ?? throw new ArgumentException("Program পাওয়া যায়নি।");
+            ?? throw new ArgumentException("Program not found.");
 
-        // হিসাব: মোট fee, তারপর discount পূর্ণ টাকায় round (.5 হলে উপরে)
+        // Calculation: Total fee, followed by a discount, rounded to the nearest whole number (round up if the decimal part is .5).
         var totalFee = courses.Sum(c => c.Fee);
         var discountAmount = (int)Math.Round(
             totalFee * pct / 100m, 0, MidpointRounding.AwayFromZero);
@@ -60,7 +60,7 @@ public class StudentService(AppDbContext db)
             Enrollments = courses.Select(c => new Enrollment
             {
                 CourseId = c.Id,
-                FeeSnapshot = c.Fee   // ভর্তির সময়ের fee, পরে বদলাবে না
+                FeeSnapshot = c.Fee   // The fee at the time of admission will not change later.
             }).ToList()
         };
 
@@ -68,7 +68,7 @@ public class StudentService(AppDbContext db)
         await db.SaveChangesAsync(ct);
 
         return await GetAsync(student.Id, ct)
-            ?? throw new InvalidOperationException("ভর্তি সংরক্ষিত হয়েছে কিন্তু পড়া যায়নি।");
+            ?? throw new InvalidOperationException("The enrollment has been saved but cannot be retrieved.");
     }
 
     public async Task<List<StudentResponse>> ListAsync(string? q, CancellationToken ct)
@@ -105,7 +105,7 @@ public class StudentService(AppDbContext db)
         return ToResponse(student, paid.GetValueOrDefault(id));
     }
 
-    // চালু (reverse হয়নি) payment-এর যোগফল, student অনুযায়ী
+    // Sum of active (not reversed) payments, by student
     private async Task<Dictionary<long, long>> PaidByStudentAsync(
         List<long> studentIds, CancellationToken ct) =>
         await db.Payments

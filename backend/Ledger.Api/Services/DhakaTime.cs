@@ -8,7 +8,7 @@ public static class DhakaTime
     {
         foreach (var id in new[] { "Asia/Dhaka", "Bangladesh Standard Time" })
             if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out var tz)) return tz;
-        throw new InvalidOperationException("Asia/Dhaka timezone পাওয়া যায়নি।");
+        throw new InvalidOperationException("Asia/Dhaka timezone not found.");
     }
 
     public static DateOnly DateOf(DateTimeOffset utc) =>

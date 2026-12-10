@@ -8,10 +8,10 @@ public class CourseService(AppDbContext db)
         long courseId, int newFee, CancellationToken ct)
     {
         if (newFee < 0)
-            throw new ArgumentException("Fee ০ বা তার বেশি হতে হবে।");
+            throw new ArgumentException("Fee must be a non-negative value.");
 
         var course = await db.Courses.FindAsync([courseId], ct)
-            ?? throw new KeyNotFoundException("Course পাওয়া যায়নি।");
+            ?? throw new KeyNotFoundException("Course not found.");
 
         course.Fee = newFee;
         await db.SaveChangesAsync(ct);

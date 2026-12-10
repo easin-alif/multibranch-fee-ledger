@@ -11,25 +11,25 @@ public class ProgramService(AppDbContext db)
     {
         var name = (req.Name ?? "").Trim();
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Program-এর নাম খালি রাখা যাবে না।");
+            throw new ArgumentException("The program name cannot be left blank.");
 
         if (req.Courses is null || req.Courses.Count == 0)
-            throw new ArgumentException("অন্তত একটা course দিতে হবে।");
+            throw new ArgumentException("At least one course must be provided.");
 
         var courses = new List<Course>();
         foreach (var c in req.Courses)
         {
             var courseName = (c.Name ?? "").Trim();
             if (string.IsNullOrWhiteSpace(courseName))
-                throw new ArgumentException("Course-এর নাম খালি রাখা যাবে না।");
+                throw new ArgumentException("The course name cannot be left blank.");
             if (c.Fee < 0)
-                throw new ArgumentException($"'{courseName}'-এর fee ০ বা তার বেশি হতে হবে।");
+                throw new ArgumentException($"'{courseName}'fee must be 0 or greater.");
 
             courses.Add(new Course { Name = courseName, Fee = c.Fee });
         }
 
         if (courses.Select(c => c.Name.ToLowerInvariant()).Distinct().Count() != courses.Count)
-            throw new ArgumentException("একই program-এ একই নামের course দুইবার দেওয়া যাবে না।");
+            throw new ArgumentException("At least one course must be provided.");
 
         var program = new TrainingProgram
         {

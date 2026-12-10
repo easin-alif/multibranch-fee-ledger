@@ -33,7 +33,7 @@ public class StudentsController(StudentService service) : ControllerBase
     {
         var result = await service.GetAsync(studentId, ct);
         return result is null
-            ? NotFound(new { error = "Student পাওয়া যায়নি।" })
+            ? NotFound(new { error = "Student not found." })
             : Ok(result);
     }
 }

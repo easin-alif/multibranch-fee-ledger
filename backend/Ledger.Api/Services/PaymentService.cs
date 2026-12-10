@@ -14,36 +14,36 @@ public class PaymentService(AppDbContext db)
         long studentId, CollectPaymentRequest req, CancellationToken ct)
     {
         if (req.Amount <= 0)
-            throw new BusinessException(400, "টাকার অঙ্ক ০-এর বেশি হতে হবে।");
+            throw new BusinessException(400, "The amount must be a positive value.");
 
         var now = DateTimeOffset.UtcNow;
         var receivedAt = req.ReceivedAt ?? now;
         if (receivedAt > now.AddMinutes(1))
-            throw new BusinessException(400, "ভবিষ্যতের সময়ে টাকা নেওয়া যাবে না।");
+            throw new BusinessException(400, "Money cannot be collected for future dates.");
 
         var branch = await db.Branches.AsNoTracking()
             .FirstOrDefaultAsync(b => b.Id == req.BranchId, ct)
-            ?? throw new BusinessException(404, "Branch পাওয়া যায়নি।");
+            ?? throw new BusinessException(404, "Branch not found.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
-        // ১) প্রথমে student row lock। একই student-এর সব payment ও reversal এখানে একে একে হবে।
+        // 1) First, lock the student row. All payments and reversals for the same student will be processed here, one by one.
         var locked = await db.Database.ExecuteSqlInterpolatedAsync(
             $"UPDATE students SET \"Id\" = \"Id\" WHERE \"Id\" = {studentId}", ct);
         if (locked == 0)
-            throw new BusinessException(404, "Student পাওয়া যায়নি।");
+            throw new BusinessException(404, "Student not found.");
 
-        // ২) Lock নেওয়ার পরে idempotency যাচাই। আগের request শেষ হওয়ার পরেই এটা দেখা যাবে।
+        // 2) Idempotency verification after acquiring the lock. This can be checked only after the previous request has completed.
         var existing = await db.Payments.AsNoTracking()
             .FirstOrDefaultAsync(p => p.IdempotencyKey == req.IdempotencyKey, ct);
         if (existing is not null)
         {
             if (existing.StudentId != studentId)
-                throw new BusinessException(409, "এই request অন্য student-এর জন্য ব্যবহৃত হয়েছে।");
+                throw new BusinessException(409, "This request has already been used for another student.");
             return ToResponse(existing);
         }
 
-        // ৩) Due যাচাই (lock-এর ভেতরে, তাই অন্য cashier-এর payment এর মধ্যে ঢুকতে পারবে না)
+        // 3) Due verification (within a lock, so it cannot interfere with payments being processed by other cashiers)
         var payable = await db.Students.AsNoTracking()
             .Where(s => s.Id == studentId)
             .Select(s => s.Payable)
@@ -55,9 +55,9 @@ public class PaymentService(AppDbContext db)
 
         var due = payable - paidSoFar;
         if (req.Amount > due)
-            throw new BusinessException(422, $"বাকি আছে মাত্র {due} টাকা, তার বেশি নেওয়া যাবে না।");
+            throw new BusinessException(422, $"only {due} taka remains; no more than that can be taken.");
 
-        // ৪) Receipt নম্বর: counter atomically বাড়ানো। একই transaction-এ, তাই rollback হলে counter-ও ফিরে যায়।
+        // 4) Receipt number: incremented atomically. Since it occurs within the same transaction, the counter is also rolled back if the transaction is rolled back.
         int seq;
         try
         {
@@ -73,13 +73,13 @@ public class PaymentService(AppDbContext db)
             cmd.Parameters.Add(new Npgsql.NpgsqlParameter("branchId", req.BranchId));
 
             var result = await cmd.ExecuteScalarAsync(ct)
-                ?? throw new BusinessException(404, "এই branch-এর receipt counter পাওয়া যায়নি।");
+                ?? throw new BusinessException(404, "Receipt counter for this branch not found.");
             seq = Convert.ToInt32(result);
         }
         catch (Npgsql.PostgresException ex) when (ex.SqlState == "23514")
         {
-            // ck_receipt_last_seq: ৬ digit-এর সীমা শেষ
-            throw new BusinessException(409, "এই branch-এর receipt নম্বরের সীমা শেষ হয়ে গেছে।");
+            // ck_receipt_last_seq: 6 digit's limit has been reached.
+            throw new BusinessException(409, "The receipt number limit for this branch has been exceeded.");
         }
 
         var payment = new Payment
@@ -87,7 +87,7 @@ public class PaymentService(AppDbContext db)
             StudentId = studentId,
             BranchId = req.BranchId,
             Amount = req.Amount,
-            ReceiptNo = $"{branch.Code}{seq:D6}",   // ৪ digit branch + ৬ digit sequence
+            ReceiptNo = $"{branch.Code}{seq:D6}",   // 4 digit branch + 6 digit sequence
             IdempotencyKey = req.IdempotencyKey,
             ReceivedAt = receivedAt,
             ReceivedDate = DhakaTime.DateOf(receivedAt)
@@ -105,19 +105,19 @@ public class PaymentService(AppDbContext db)
     {
         var reason = (req.Reason ?? "").Trim();
         if (reason.Length < 3)
-            throw new BusinessException(400, "Reverse-এর কারণ অন্তত ৩ অক্ষরে লিখতে হবে।");
+            throw new BusinessException(400, "The reason for reversal must be at least 3 characters long.");
 
         var original = await db.Payments.AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == paymentId, ct)
-            ?? throw new BusinessException(404, "Payment পাওয়া যায়নি।");
+            ?? throw new BusinessException(404, "Payment not found.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
-        // একই student lock। Collect-এর সাথে একই lock, তাই দুটো একসাথে হতে পারবে না।
+        // It’s the same ‘student’ lock. Since it’s the same lock used for ‘collect’, the two operations cannot be performed simultaneously.
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"UPDATE students SET \"Id\" = \"Id\" WHERE \"Id\" = {original.StudentId}", ct);
 
-        // WHERE-এ ReversedAt IS NULL দিয়ে check ও update একসাথে। দুইবার চাপলে একটাই row বদলাবে।
+        // Perform the check and update in a single operation by including `ReversedAt IS NULL` in the `WHERE` clause. If executed twice, only one row will be modified.
         var now = DateTimeOffset.UtcNow;
         var updated = await db.Payments
             .Where(p => p.Id == paymentId && p.ReversedAt == null)
@@ -127,7 +127,7 @@ public class PaymentService(AppDbContext db)
                 .SetProperty(p => p.ReverseReason, reason), ct);
 
         if (updated == 0)
-            throw new BusinessException(409, "এই payment আগেই reverse করা হয়েছে।");
+            throw new BusinessException(409, "This payment has already been reversed.");
 
         await tx.CommitAsync(ct);
 
