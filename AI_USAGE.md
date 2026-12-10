@@ -1,46 +1,20 @@
-\# AI Usage
+# AI Usage
 
+## AI tool ও তাদের ব্যবহার
 
+- **Claude:** কাজের পরিকল্পনা ও কোড কাঠামো। প্রাথমিক data model ও schema-র খসড়া (পরে যাচাই ও সমন্বয় করা হয়েছে), backend-এর কাঠামো (service, controller, `DbContext`), concurrency-র নকশা (student row lock, `UPDATE ... RETURNING`, idempotency key), error message ও README-র প্রাথমিক খসড়া।
+- **Gemini:** React UI-র layout ও Tailwind styling। বিশেষ করে Admission page-এর fee summary, course selection card, সফল ভর্তির result card, এবং tab navigation-এর ডিজাইন। Gemini-এর তৈরি UI-কে ভিত্তি হিসেবে নিয়ে বাকি কাজ সম্পন্ন করেছি।
 
-\## কোন AI tool
+## AI-এর ভুল ও কীভাবে ধরা হলো
 
-\- Claude (প্রজেক্টের পরিকল্পনা, কোড কাঠামো, debugging)
+1. **Check constraint-এ column নাম:** SQL-এ `last_seq` লেখা হয়েছিল, কিন্তু EF Core-এর column নাম ছিল `LastSeq`। Migration চালানোর সময় `column does not exist` error থেকে ধরা পড়ে। Double quote সহ সঠিক PascalCase নাম দিয়ে ঠিক করা হয়।
+2. **`SqlQuery` ও LINQ composition:** `SqlQuery<int>`-এর ওপর `.SingleAsync()` চালানোয় runtime-এ `500` error আসে, কারণ EF Core এ ধরনের SQL-এর ওপর query compose করতে দেয় না। একই transaction-এর ভেতরে ADO.NET command ব্যবহার করে ঠিক করা হয়।
+3. **অনুপস্থিত function:** UI-র `PayForm`-এ `branchIdFromStorage()` কল করা হয়েছিল, কিন্তু ফাংশনটি কোথাও ছিল না। `branchId` prop পাস করে ঠিক করা হয়।
+4. **Export ভুল:** `SetupPage.tsx`-এ `export default` বাদ পড়েছিল। Vite-এর error থেকে ধরা পড়ে এবং ঠিক করা হয়।
 
+## যাচাই ও পরীক্ষা
 
-
-\## কোন অংশে ব্যবহার
-
-\- Data model ও schema-র প্রাথমিক খসড়া, পরে নিজে যাচাই করে সমন্বয়।
-
-\- Backend-এর service ও controller-এর কাঠামো।
-
-\- Concurrency-র নকশা (student row lock, `UPDATE ... RETURNING`, idempotency key)।
-
-\- React UI-এর component কাঠামো ও Tailwind class।
-
-\- Error message ও README-র খসড়া।
-
-
-
-\## AI কোথায় ভুল করেছিল ও আমি কীভাবে ধরলাম
-
-1\. \*\*Check constraint-এ column নাম:\*\* `last\_seq` লেখা হয়েছিল, কিন্তু EF Core-এর column নাম `LastSeq`। Migration-এর সময় `column does not exist` error-এ ধরা পড়ে। ঠিক করা হয় double quote সহ PascalCase নাম দিয়ে।
-
-2\. \*\*`SqlQuery` ও LINQ composition:\*\* `SqlQuery<int>`-এর উপর `.SingleAsync()` চালানো হয়েছিল। Runtime-এ 500 error এল, কারণ EF Core এই SQL-এর উপর query যোগ করতে দেয় না। ADO.NET command দিয়ে একই transaction-এ ঠিক করা হয়।
-
-3\. \*\*অনুপস্থিত function:\*\* UI-র `PayForm`-এ `branchIdFromStorage()` লেখা হয়েছিল, কিন্তু এটা কোথাও ছিল না। `branchId` prop দিয়ে ঠিক করা হয়।
-
-4\. \*\*Export ভুল:\*\* `SetupPage.tsx`-এ `export default` বাদ পড়েছিল। Vite-এর error থেকে ধরা পড়ে।
-
-
-
-\## আমার নিজের যাচাই
-
-\- প্রতিটা migration ও SQL database-এ `\\d` ও `\\dt` দিয়ে দেখা হয়েছে।
-
-\- Concurrency পরীক্ষা: ২০টা আলাদা payment ও ১০টা একই key-এর request, receipt sequence-এ কোনো gap বা duplicate নেই।
-
-\- Rounding: ৮৭.৫ → ৮৮ নিশ্চিত।
-
-\- Timezone: `received\_date` Dhaka তারিখ অনুযায়ী।
-
+- **Database ও migration:** প্রতিটি migration চালিয়ে PostgreSQL-এ `\d` ও `\dt` দিয়ে table ও constraint দেখা হয়েছে।
+- **Concurrency ও idempotency:** ২০টি আলাদা payment request এবং একই idempotency key দিয়ে ১০টি request পাঠিয়ে পরীক্ষা করা হয়েছে। Receipt sequence-এ gap বা duplicate পাওয়া যায়নি।
+- **Calculation ও timezone:** `87.5` → `88` rounding এবং Asia/Dhaka অনুযায়ী `received_date` যাচাই করা হয়েছে।
+- **Gemini UI ও backend-এর মিল:** Fee summary-র live preview এবং ভর্তির পরের মান মিলিয়ে দেখা হয়েছে। উদাহরণ: ৮,০০০ টাকায় ৫% discount, ৪০০ বাদ দিয়ে payable ৭,৬০০। Frontend নিজে টাকার হিসাব নির্ধারণ করে না, server-এর response দেখায়।
