@@ -1,26 +1,100 @@
-Column নাম EF Core-এর ডিফল্ট PascalCase রাখা হয়েছে (যেমন LastSeq, DiscountPercent), আর table নাম snake\_case। Check constraint-এ column নাম double quote দিয়ে লেখা হয়েছে। schema-draft.sql শুধু reference, source of truth হলো EF migration।
+\# Decisions
 
 
 
-Branch তৈরির সময় branch ও receipt counter একই transaction-এ তৈরি হয়, যাতে counter ছাড়া branch না থাকে। Branch code-এর unique নিশ্চয়তা database index-এ রাখা হয়েছে, service-এর check শুধু ভালো error message-এর জন্য।
+\## Schema ও data model
+
+\- Table নাম snake\_case, column নাম EF Core-এর ডিফল্ট PascalCase। Check constraint-এ column নাম double quote দিয়ে লেখা।
+
+\- Source of truth: EF Core migration। `docs/schema-draft.sql` শুধু reference।
+
+\- টাকা সব জায়গায় `integer` (পূর্ণ টাকা)। C#-এ `decimal` ব্যবহার, কোথাও `double` নয়।
+
+\- Student-এর `total\_fee`, `discount\_amount`, `payable` ভর্তির সময়ে snapshot হয়। `enrollments.fee\_snapshot` প্রতিটা course-এর ভর্তির fee রাখে। Course fee বদলালে এগুলো বদলায় না।
+
+\- একই mobile নম্বর একাধিক student-এর হতে পারবে। একজন student একটাই program-এ ভর্তি হতে পারবে, এবং সব course সেই program-এর হতে হবে।
+
+\- Mobile নম্বর ৮-১৫ digit, অপশনাল `+`। ফাঁকা ও `-` বাদ দেওয়া হয়।
+
+\- একই program-এ একই নামের course আটকানো হয়েছে। একই নামের program অনুমোদিত, কারণ brief-এ নিষেধ নেই।
 
 
 
-Course-এর fee বদলালে শুধু courses table আপডেট হয়। আগে ভর্তি হওয়া student-এর total\_fee, discount\_amount, payable আর enrollments.fee\_snapshot অপরিবর্তিত থাকে। একই program-এ একই নামের দুটো course আটকানো হয়েছে। একই নামের দুটো program আপাতত অনুমোদিত, কারণ brief-এ এ নিয়ে কিছু বলা নেই।
+\## Receipt ও concurrency
+
+\- Receipt নম্বর: ৪ digit branch code + ৬ digit sequence, মোট ১০ digit। `last\_seq`-এ `CHECK (0..999999)` দিয়ে সীমা database-এ রক্ষিত।
+
+\- Sequence হিসেবে PostgreSQL `SEQUENCE` ব্যবহার করা হয়নি, কারণ rollback-এ নম্বর খরচ হয়ে যায় ও gap তৈরি হয়। পরিবর্তে `receipt\_counters`-এ branch-প্রতি একটা row, `UPDATE ... RETURNING` একই transaction-এ।
+
+\- Lock-এর ক্রম সব জায়গায় একই: আগে `students`, তারপর `receipt\_counters`। Deadlock এড়াতে।
+
+\- Payment ও reversal-এ student row `UPDATE` দিয়ে lock নেওয়া হয়। শুধু C# `lock` বা `SemaphoreSlim` যথেষ্ট নয়, কারণ একাধিক instance চলবে।
+
+\- Idempotency key lock নেওয়ার পরে যাচাই হয়, তাই একই key-এর retry একটাই payment তৈরি করে।
+
+\- Reversal `WHERE ReversedAt IS NULL` সহ `ExecuteUpdate` দিয়ে, তাই দুইবার reverse হয় না।
+
+\- Branch তৈরি ও তার receipt counter একই transaction-এ।
 
 
 
-একই mobile নম্বর একাধিক student-এর হতে পারবে। একজন student একটাই program-এ ভর্তি হতে পারবে, এবং সব course সেই program-এর হতে হবে। Mobile নম্বর ৮-১৫ digit, অপশনাল + সহ, ফাঁকা ও - বাদ দেওয়া হয়। Discount দশমিকের পর সর্বোচ্চ ২ ঘর। Discount MidpointRounding.AwayFromZero দিয়ে পূর্ণ টাকায় round হয়। Due = payable − চালু payment-এর যোগফল, তাই due ধরে রাখা হয় না, প্রতিবার হিসাব হয়।
+\## Due ও payment নিয়ম
+
+\- Due = Payable − চালু payment-এর যোগফল। Due ধরে রাখা হয় না, প্রতিবার হিসাব হয়।
+
+\- Due-এর বেশি টাকা নেওয়া যায় না (422)। যাচাই হয় lock নেওয়ার পরে।
+
+\- Discount = মোট fee × discountPercent ÷ 100, পূর্ণ টাকায় `AwayFromZero` round। ৮৭.৫ → ৮৮।
+
+\- Payment-এর `receivedAt` ভবিষ্যতে হতে পারবে না (১ মিনিটের সহনশীলতা)।
 
 
 
-Payment-এর আগে student row lock নেওয়া হয়, তারপর due যাচাই ও receipt নম্বর। Receipt নম্বর receipt\_counters-এর UPDATE ... RETURNING দিয়ে বাড়ানো হয়, যাতে rollback-এ নম্বর নষ্ট না হয়। Idempotency key lock নেওয়ার পরে যাচাই হয়, তাই একই key-এর retry একটাই payment তৈরি করে। Reversal-এ ReversedAt IS NULL শর্ত সহ update হয়, তাই একটা payment একবারই reverse হয়। Reversal-এর তারিখ ও branch মূল payment থেকে আসে। Collection report-এ reversal গোনা হয় reverse-এর দিনে।
+\## Timezone ও report
+
+\- "দিন" বলতে Asia/Dhaka-র তারিখ। Linux-এ `Asia/Dhaka`, Windows-এ `Bangladesh Standard Time`, দুটোই চেষ্টা করা হয়।
+
+\- `received\_date` ও `reversed\_date` insert ও reverse-এর সময় একবার হিসাব হয়ে save হয়। পরে timezone বদলালেও পুরনো report বদলায় না।
+
+\- Collection report-এ reversal গোনা হয় reverse-এর দিনে, মূল payment-এর branch-এ।
 
 
 
-"দিন" বলতে Asia/Dhaka-র তারিখ। receivedDate ও reversedDate payment insert ও reverse-এর সময় একবার হিসাব হয়ে save হয়, তাই পরে server বা timezone বদলালেও পুরনো report বদলায় না। Collection report-এ reversal গোনা হয় reverse-এর দিনে, মূল payment-এর branch-এ।
+\## Redis
+
+\- Redis এখন শুধু infrastructure হিসেবে চালু আছে। Due, receipt নম্বর বা টাকার হিসাব Redis-এ রাখা হয়নি।
+
+\- ভবিষ্যতে branch ও program তালিকা cache করা যাবে। তখন fee বদলালে cache invalidate করতে হবে।
 
 
 
-UI-তে সব টাকার কাজে double-click আটকানো হয়েছে useRef দিয়ে। Payment-এর idempotency key সফল হওয়ার আগে একই থাকে, তাই network error-এর পরে retry নিরাপদ। সব তারিখ ও সময় Asia/Dhaka-তে দেখানো হয়। Error বাংলায় দেখানো হয়, blank page বা শুধু console-এ error নয়।
+\## UI
+
+\- Login নেই। Branch dropdown থেকে cashier branch বাছে।
+
+\- Double-click আটকানো হয়েছে `useRef` lock দিয়ে এবং server-এর idempotency key দিয়ে।
+
+\- Payment ব্যর্থ হলে idempotency key রাখা হয়, তাই retry নিরাপদ। সফল হলে নতুন key।
+
+\- সব তারিখ ও সময় Dhaka-তে দেখানো হয়।
+
+\- Error বাংলায় দেখানো হয়। Server বন্ধ থাকলে আলাদা বার্তা।
+
+
+
+\## Production-এ গেলে কী বদলাতাম
+
+\- Login ও role (cashier, admin) যোগ করতাম, কারণ এখন যে কেউ যেকোনো branch-এ টাকা নিতে পারে।
+
+\- Receipt ও payment-এর জন্য audit log আলাদা table-এ রাখতাম, এবং database trigger বা role দিয়ে `payments`-এ UPDATE/DELETE বন্ধ করতাম।
+
+\- Idempotency key-এর জন্য মেয়াদ (যেমন ২৪ ঘণ্টা) ও unique constraint সহ আলাদা table রাখতাম।
+
+\- Receipt sequence ৬ digit শেষ হলে নতুন format দরকার। Branch code ৪ digit ধরে নেওয়া হয়েছে, এটা বাড়লে format বদলাতে হবে।
+
+\- Redis cache-এ read-heavy ডেটা রাখতাম, এবং cache invalidation event-based করতাম।
+
+\- Connection pool, read replica ও monitoring (metrics, alert) যোগ করতাম।
+
+\- Frontend-এ routing (React Router), form validation library, ও আরও ভালো error boundary।
 
