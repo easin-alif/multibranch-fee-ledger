@@ -2,7 +2,7 @@
 
 একটি IT প্রশিক্ষণ প্রতিষ্ঠানের branch-ভিত্তিক fee ও due ব্যবস্থাপনা।
 
-- **Backend:** ASP.NET Core (.NET 8), Entity Framework Core, PostgreSQL
+- **Backend:** ASP.NET Core (.NET 11), Entity Framework Core, PostgreSQL
 - **Cache/Infrastructure:** Redis (Docker)
 - **Frontend:** React, TypeScript, Tailwind CSS
 
@@ -20,8 +20,8 @@
 ## প্রয়োজনীয় সফটওয়্যার
 
 - Docker Desktop
-- .NET 8 SDK বা নতুন
-- Node.js 20 বা নতুন
+- .NET 11 SDK
+- Node.js 24.15.0
 
 ## চালানোর নিয়ম
 
