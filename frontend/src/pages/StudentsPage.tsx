@@ -4,14 +4,13 @@ import { get, post, type Payment, type Student } from '../lib/api';
 import { btnCls, cardCls, errCls, inputCls, okCls, useAction } from '../lib/ui';
 import { dhakaDateTime, money } from '../lib/format';
 
-export default function StudentsPage() {
+export default function StudentsPage({ branchId = 1 }: { branchId?: number }) {
   const [q, setQ] = useState('');
   const [list, setList] = useState<Student[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [err, setErr] = useState('');
   const [refresh, setRefresh] = useState(0);
 
-  // Search-এ প্রতিবার টাইপে request না গিয়ে ৩০০ms পরে যাবে
   useEffect(() => {
     const t = setTimeout(() => {
       get<Student[]>(`/students${q ? `?q=${encodeURIComponent(q)}` : ''}`)
@@ -25,7 +24,7 @@ export default function StudentsPage() {
     return (
       <StudentDetail
         id={selectedId}
-	branchId={branchId}
+        branchId={branchId}
         onBack={() => setSelectedId(null)}
         onChanged={() => setRefresh(r => r + 1)}
       />
@@ -34,39 +33,107 @@ export default function StudentsPage() {
 
   return (
     <section className={cardCls}>
-      <input
-        className={inputCls}
-        placeholder="নাম বা মোবাইল দিয়ে খুঁজুন"
-        value={q}
-        onChange={e => setQ(e.target.value)}
-      />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-5">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-lg font-bold text-slate-900">Student List</h2>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+              {list.length} students
+            </span>
+          </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Click on any student to view detailed ledger and payment information
+          </p>
+        </div>
+        <div className="sm:w-72">
+          <input
+            className={inputCls}
+            placeholder="🔍 Search by name or mobile..."
+            value={q}
+            onChange={e => setQ(e.target.value)}
+          />
+        </div>
+      </div>
+
       {err && <p className={errCls}>{err}</p>}
-      <table className="w-full mt-3 text-sm">
-        <thead>
-          <tr className="text-left border-b">
-            <th className="py-1">নাম</th><th>মোবাইল</th><th>Program</th>
-            <th>Payable</th><th>জমা</th><th>Due</th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map(s => (
-            <tr key={s.id} className="border-b cursor-pointer hover:bg-gray-50" onClick={() => setSelectedId(s.id)}>
-              <td className="py-1">{s.name}</td>
-              <td>{s.mobile}</td>
-              <td>{s.programName}</td>
-              <td>{money(s.payable)}</td>
-              <td>{money(s.paid)}</td>
-              <td className="font-semibold">{money(s.due)}</td>
+
+      <div className="overflow-x-auto rounded-xl border border-slate-200/80">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-slate-50/90 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+            <tr>
+              <th className="py-3.5 px-4">Student</th>
+              <th className="py-3.5 px-4">Program</th>
+              <th className="py-3.5 px-4 text-right">Payable</th>
+              <th className="py-3.5 px-4 text-right">Deposit</th>
+              <th className="py-3.5 px-4 text-right">Due Status</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      {list.length === 0 && !err && <p className="text-sm mt-3">কোনো student পাওয়া যায়নি।</p>}
+          </thead>
+          <tbody className="divide-y divide-slate-100 bg-white">
+            {list.map(s => (
+              <tr
+                key={s.id}
+                className="group cursor-pointer hover:bg-indigo-50/40 transition"
+                onClick={() => setSelectedId(s.id)}
+              >
+                <td className="py-3.5 px-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 shrink-0 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition">
+                      {s.name.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-slate-900 group-hover:text-indigo-700 transition">
+                        {s.name}
+                      </p>
+                      <p className="text-xs font-mono text-slate-500">{s.mobile}</p>
+                    </div>
+                  </div>
+                </td>
+                <td className="py-3.5 px-4">
+                  <span className="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                    {s.programName}
+                  </span>
+                </td>
+                <td className="py-3.5 px-4 text-right font-medium text-slate-700">
+                  {money(s.payable)}
+                </td>
+                <td className="py-3.5 px-4 text-right font-semibold text-emerald-700">
+                  {money(s.paid)}
+                </td>
+                <td className="py-3.5 px-4 text-right">
+                  {s.due > 0 ? (
+                    <span className="inline-flex items-center rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-bold text-rose-700">
+                      {money(s.due)}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+                      Paid
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {list.length === 0 && !err && (
+        <p className="text-sm text-slate-500 text-center py-10">No students found.</p>
+      )}
     </section>
   );
 }
 
-function StudentDetail({ id, branchId, onBack, onChanged }: { id: number; onBack: () => void; onChanged: () => void }) {
+function StudentDetail({
+  id,
+  branchId,
+  onBack,
+  onChanged,
+}: {
+  id: number;
+  branchId: number;
+  onBack: () => void;
+  onChanged: () => void;
+}) {
   const [student, setStudent] = useState<Student | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [err, setErr] = useState('');
@@ -83,75 +150,166 @@ function StudentDetail({ id, branchId, onBack, onChanged }: { id: number; onBack
   if (!student) {
     return (
       <section className={cardCls}>
-        <button className="text-blue-600 underline mb-2" onClick={onBack}>← তালিকায় ফিরুন</button>
-        {err ? <p className={errCls}>{err}</p> : <p>লোড হচ্ছে...</p>}
+        <button
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-800 mb-3 cursor-pointer"
+          onClick={onBack}
+        >
+          ← Back to list
+        </button>
+        {err ? <p className={errCls}>{err}</p> : <p className="text-sm text-slate-500">Loading...</p>}
       </section>
     );
   }
 
+  const paidRatio = student.payable > 0 ? Math.min(100, Math.round((student.paid / student.payable) * 100)) : 100;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <section className={cardCls}>
-        <button className="text-blue-600 underline mb-2" onClick={onBack}>← তালিকায় ফিরুন</button>
-        <h2 className="font-semibold text-lg">{student.name}</h2>
-        <p className="text-sm">{student.mobile} · {student.programName}</p>
+        <button
+          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 px-3 py-1.5 text-xs font-semibold text-slate-700 mb-4 transition cursor-pointer"
+          onClick={onBack}
+        >
+          ← Back to list
+        </button>
 
-        <table className="w-full mt-3 text-sm">
-          <thead>
-            <tr className="text-left border-b"><th className="py-1">Course</th><th>ভর্তির সময়ের fee</th></tr>
-          </thead>
-          <tbody>
-            {student.courses.map(c => (
-              <tr key={c.courseId} className="border-b">
-                <td className="py-1">{c.name}</td><td>{money(c.feeSnapshot)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-5">
+          <div className="flex items-center gap-3.5">
+            <div className="h-12 w-12 rounded-2xl bg-linear-to-br from-indigo-600 to-violet-600 text-white font-bold text-lg flex items-center justify-center shadow-xs">
+              {student.name.slice(0, 1).toUpperCase()}
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">{student.name}</h2>
+              <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                {student.mobile} · <span className="text-indigo-600">{student.programName}</span>
+              </p>
+            </div>
+          </div>
 
-        <div className="mt-3 text-sm space-y-1">
-          <p>মোট fee: {money(student.totalFee)}</p>
-          <p>Discount ({student.discountPercent}%): {money(student.discountAmount)}</p>
-          <p>Payable: {money(student.payable)}</p>
-          <p>মোট জমা: {money(student.paid)}</p>
-          <p className="font-semibold text-red-700">Due: {money(student.due)}</p>
+          <div className="rounded-2xl bg-rose-50/80 border border-rose-200/80 px-4 py-2.5 text-right">
+            <span className="text-[11px] uppercase tracking-wider text-rose-600 font-bold">Current Due</span>
+            <p className="text-xl font-extrabold text-rose-700">{money(student.due)}</p>
+          </div>
+        </div>
+
+        {/* Payment Progress Bar */}
+        <div className="mt-4">
+          <div className="flex justify-between text-xs font-semibold text-slate-600 mb-1.5">
+            <span>Payment Progress ({paidRatio}%)</span>
+            <span>{money(student.paid)} / {money(student.payable)}</span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-linear-to-r from-emerald-500 to-teal-500 transition-all"
+              style={{ width: `${paidRatio}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4 mt-5">
+          <div className="overflow-x-auto rounded-xl border border-slate-200/80">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th className="py-2.5 px-4">Course</th>
+                  <th className="py-2.5 px-4 text-right">Admission Fee</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {student.courses.map(c => (
+                  <tr key={c.courseId}>
+                    <td className="py-2.5 px-4 text-slate-800">{c.name}</td>
+                    <td className="py-2.5 px-4 text-right font-semibold text-slate-900">{money(c.feeSnapshot)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-4 text-sm space-y-2 flex flex-col justify-center">
+            <div className="flex justify-between text-slate-600">
+              <span>Total Fee</span>
+              <span>{money(student.totalFee)}</span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Discount ({student.discountPercent}%)</span>
+              <span>- {money(student.discountAmount)}</span>
+            </div>
+            <div className="flex justify-between text-slate-800 font-semibold">
+              <span>Payable</span>
+              <span>{money(student.payable)}</span>
+            </div>
+            <div className="flex justify-between text-emerald-700 font-semibold">
+              <span>Total Deposit</span>
+              <span>{money(student.paid)}</span>
+            </div>
+            <div className="flex justify-between text-base font-extrabold text-rose-700 pt-2 border-t border-slate-200">
+              <span>Due</span>
+              <span>{money(student.due)}</span>
+            </div>
+          </div>
         </div>
       </section>
 
       <PayForm studentId={student.id} branchId={branchId} due={student.due} onDone={after} />
 
       <section className={cardCls}>
-        <h3 className="font-semibold mb-2">সব payment ও reversal</h3>
-        {payments.length === 0 && <p className="text-sm">এখনও কোনো payment নেই।</p>}
-        <table className="w-full text-sm">
-          <tbody>
-            {payments.map(p => (
-              <tr key={p.id} className="border-b align-top">
-                <td className="py-2">{p.receiptNo}</td>
-                <td>{money(p.amount)}</td>
-                <td>{dhakaDateTime(p.receivedAt)}</td>
-                <td>
-                  {p.reversedAt ? (
-                    <span className="text-gray-500">
-                      Reversed {dhakaDateTime(p.reversedAt)}<br />কারণ: {p.reverseReason}
-                    </span>
-                  ) : (
-                    <ReverseButton paymentId={p.id} onDone={after} />
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <h3 className="text-base font-bold text-slate-900 mb-3">All Payments and Reversals</h3>
+        {payments.length === 0 && (
+          <p className="text-sm text-slate-500 py-4 text-center">No payments found.</p>
+        )}
+        {payments.length > 0 && (
+          <div className="overflow-x-auto rounded-xl border border-slate-200/80">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th className="py-2.5 px-4">Receipt No</th>
+                  <th className="py-2.5 px-4">Amount</th>
+                  <th className="py-2.5 px-4">Time</th>
+                  <th className="py-2.5 px-4 text-right">Status / Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {payments.map(p => (
+                  <tr key={p.id} className="align-top">
+                    <td className="py-3 px-4 font-mono text-xs font-bold text-slate-800">{p.receiptNo}</td>
+                    <td className="py-3 px-4 font-semibold text-slate-900">{money(p.amount)}</td>
+                    <td className="py-3 px-4 text-slate-600 text-xs">{dhakaDateTime(p.receivedAt)}</td>
+                    <td className="py-3 px-4 text-right">
+                      {p.reversedAt ? (
+                        <div className="inline-block text-left rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600">
+                          <span className="font-semibold text-slate-700">Reversed:</span> {dhakaDateTime(p.reversedAt)}
+                          <br />
+                          <span>Reason: {p.reverseReason}</span>
+                        </div>
+                      ) : (
+                        <ReverseButton paymentId={p.id} onDone={after} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );
 }
 
-function PayForm({ studentId, branchId, due, onDone }: { studentId: number; due: number; onDone: () => void }) {
+function PayForm({
+  studentId,
+  branchId,
+  due,
+  onDone,
+}: {
+  studentId: number;
+  branchId: number;
+  due: number;
+  onDone: () => void;
+}) {
   const [amount, setAmount] = useState('');
   const [when, setWhen] = useState('');
-  // Idempotency key: সফল না হওয়া পর্যন্ত একই থাকে, তাই retry করলে duplicate হয় না
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -168,31 +326,44 @@ function PayForm({ studentId, branchId, due, onDone }: { studentId: number; due:
           idempotencyKey: key,
           receivedAt: when ? new Date(when).toISOString() : null,
         });
-        setMsg(`টাকা নেওয়া হয়েছে। রসিদ নম্বর: ${p.receiptNo}`);
+        setMsg(`Money paid. Receipt No: ${p.receiptNo}`);
         setAmount(''); setWhen('');
-        setKey(crypto.randomUUID());   // সফল হলে নতুন key
+        setKey(crypto.randomUUID());
         onDone();
       } catch (e) {
-        setErr((e as Error).message);  // ব্যর্থ হলে key রাখা হয়, retry নিরাপদ
+        setErr((e as Error).message);
       }
     });
   };
 
   return (
     <section className={cardCls}>
-      <h3 className="font-semibold mb-2">টাকা নাও</h3>
-      <form onSubmit={submit} className="flex flex-wrap gap-2 items-end">
-        <label className="text-sm">
-          অঙ্ক
-          <input className={inputCls} type="number" min={1} max={due} value={amount} onChange={e => setAmount(e.target.value)} required />
+      <h3 className="text-base font-bold text-slate-900 mb-3">Pay Money</h3>
+      <form onSubmit={submit} className="flex flex-wrap gap-3 items-end">
+        <label className="text-xs font-semibold text-slate-700 flex-1 min-w-37.5">
+          <span className="block mb-1.5">Amount</span>
+          <input
+            className={inputCls}
+            type="number" min={1} max={due}
+            value={amount}
+            onChange={e => setAmount(e.target.value)}
+            required
+          />
         </label>
-        <label className="text-sm">
-          সময় (ঐচ্ছিক)
-          <input className={inputCls} type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
+        <label className="text-xs font-semibold text-slate-700 flex-1 min-w-50">
+          <span className="block mb-1.5">Time (Optional)</span>
+          <input
+            className={inputCls}
+            type="datetime-local"
+            value={when}
+            onChange={e => setWhen(e.target.value)}
+          />
         </label>
-        <button className={btnCls} disabled={busy || due <= 0} type="submit">টাকা নাও</button>
+        <button className={btnCls} disabled={busy || due <= 0} type="submit">
+          {busy ? 'Processing...' : 'Pay Money'}
+        </button>
       </form>
-      {due <= 0 && <p className="text-sm mt-2">এই student-এর কোনো বাকি নেই।</p>}
+      {due <= 0 && <p className="text-xs text-slate-500 mt-3">এই student-এর কোনো বাকি নেই।</p>}
       {err && <p className={errCls}>{err}</p>}
       {msg && <p className={okCls}>{msg}</p>}
     </section>
@@ -217,15 +388,43 @@ function ReverseButton({ paymentId, onDone }: { paymentId: number; onDone: () =>
   });
 
   if (!open) {
-    return <button className="text-red-600 underline" onClick={() => setOpen(true)}>Reverse</button>;
+    return (
+      <button
+        type="button"
+        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+        onClick={() => setOpen(true)}
+      >
+        Reverse
+      </button>
+    );
   }
 
   return (
-    <div className="flex flex-wrap gap-2 items-center">
-      <input className={inputCls} placeholder="কারণ (অন্তত ৩ অক্ষর)" value={reason} onChange={e => setReason(e.target.value)} />
-      <button className={btnCls} disabled={busy} onClick={doReverse}>নিশ্চিত</button>
-      <button className="underline" onClick={() => setOpen(false)}>বাতিল</button>
-      {err && <span className={errCls}>{err}</span>}
+    <div className="inline-flex flex-col items-end gap-1.5">
+      <div className="flex flex-wrap gap-1.5 items-center justify-end">
+        <input
+          className={`${inputCls} w-44 py-1.5 text-xs`}
+          placeholder="Reason (at least 3 characters)"
+          value={reason}
+          onChange={e => setReason(e.target.value)}
+        />
+        <button
+          type="button"
+          className="rounded-lg bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer disabled:opacity-45"
+          disabled={busy}
+          onClick={doReverse}
+        >
+          Confirm
+        </button>
+        <button
+          type="button"
+          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
+          onClick={() => setOpen(false)}
+        >
+          Cancel
+        </button>
+      </div>
+      {err && <span className="text-xs text-rose-600">{err}</span>}
     </div>
   );
 }

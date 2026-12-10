@@ -20,3 +20,7 @@ Payment-এর আগে student row lock নেওয়া হয়, তা�
 
 "দিন" বলতে Asia/Dhaka-র তারিখ। receivedDate ও reversedDate payment insert ও reverse-এর সময় একবার হিসাব হয়ে save হয়, তাই পরে server বা timezone বদলালেও পুরনো report বদলায় না। Collection report-এ reversal গোনা হয় reverse-এর দিনে, মূল payment-এর branch-এ।
 
+
+
+UI-তে সব টাকার কাজে double-click আটকানো হয়েছে useRef দিয়ে। Payment-এর idempotency key সফল হওয়ার আগে একই থাকে, তাই network error-এর পরে retry নিরাপদ। সব তারিখ ও সময় Asia/Dhaka-তে দেখানো হয়। Error বাংলায় দেখানো হয়, blank page বা শুধু console-এ error নয়।
+
